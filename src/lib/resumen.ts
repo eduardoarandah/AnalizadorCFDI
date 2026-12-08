@@ -146,6 +146,9 @@ function resumenPagos(cfdis: CFDI[]): ResumenPagos | null {
     traslados = traslados.concat(p.traslados);
     retenciones = retenciones.concat(p.retenciones);
   });
+  // los XML pueden cargarse en cualquier orden: el saldo insoluto de cada
+  // documento es el de su parcialidad más alta, no el del último archivo
+  const ultimaParcialidad: Record<string, number> = {};
   return {
     numComprobantes: conPagos.length,
     numPagos: todosPagos.length,
@@ -183,7 +186,11 @@ function resumenPagos(cfdis: CFDI[]): ResumenPagos | null {
       (g, d) => {
         g.parcialidades += 1;
         g.impPagado += d.impPagado;
-        g.impSaldoInsoluto = d.impSaldoInsoluto;
+        const n = parseInt(d.numParcialidad, 10) || 0;
+        if (ultimaParcialidad[d.idDocumento] === undefined || n >= ultimaParcialidad[d.idDocumento]) {
+          ultimaParcialidad[d.idDocumento] = n;
+          g.impSaldoInsoluto = d.impSaldoInsoluto;
+        }
       }
     )
   };
