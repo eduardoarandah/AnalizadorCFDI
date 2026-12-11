@@ -255,9 +255,11 @@ export function parsearCFDI(texto: string, archivo: string): CFDI {
       version: attrs(nPagos).Version || '',
       totales,
       pagos: listaPagos,
+      // Pagos 1.0 no trae Totales: se convierte cada Monto a MXN con su
+      // TipoCambioP, igual que MontoTotalPagos de Pagos 2.0
       montoTotalPagos: totales.MontoTotalPagos !== undefined
         ? num(totales.MontoTotalPagos)
-        : listaPagos.reduce((s, p) => s + p.monto, 0),
+        : listaPagos.reduce((s, p) => s + p.monto * (num(p.tipoCambio) || 1), 0),
       numDoctos: listaPagos.reduce((s, p) => s + p.doctos.length, 0)
     };
   }
