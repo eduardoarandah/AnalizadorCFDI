@@ -56,7 +56,7 @@ export function App() {
     : cfdis.filter((c) => (c.tipo !== 'I' && c.tipo !== 'E') || c.metodoPago === metodo);
   const grupos = resumenGlobal(filtrados);
   const claseFiltro = (activo: boolean) =>
-    'border px-3 py-1.5 text-sm ' + (activo ? 'border-gray-800 bg-gray-800 text-white' : 'border-gray-400 text-gray-700 hover:bg-gray-100');
+    'border px-3 py-1.5 text-sm ' + (activo ? 'cursor-pointer border-blue-700 bg-blue-700 text-white hover:bg-blue-800' : 'cursor-pointer border-gray-400 bg-white text-gray-900 hover:border-blue-500 hover:bg-blue-100 hover:text-blue-900');
 
   return (
     <div className="mx-auto px-8">

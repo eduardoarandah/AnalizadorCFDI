@@ -49,7 +49,7 @@ export function SeccionAcreditable({ cfdis, rfcElegido, setRfcElegido }: {
   const suma = (clave: 'ivaMXN' | 'ivaRetenidoMXN') => renglones.reduce((s, r) => s + r[clave], 0);
 
   const claseBoton = (activo: boolean) =>
-    'px-3 py-1.5 text-sm border ' + (activo ? 'border-gray-800 bg-gray-800 text-white' : 'border-gray-400 text-gray-700 hover:bg-gray-100');
+    'px-3 py-1.5 text-sm border ' + (activo ? 'cursor-pointer border-blue-700 bg-blue-700 text-white hover:bg-blue-800' : 'cursor-pointer border-gray-400 bg-white text-gray-900 hover:border-blue-500 hover:bg-blue-100 hover:text-blue-900');
 
   return (
     <div className="mb-12">
