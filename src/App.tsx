@@ -7,6 +7,7 @@ import { ListaGrupo } from './components/ListaGrupo.tsx';
 import { SeccionAcreditable } from './components/SeccionAcreditable.tsx';
 import { PanelIA } from './components/PanelIA.tsx';
 import type { CFDI, ErrorArchivo } from './lib/types.ts';
+import type { Rol } from './lib/acreditable.ts';
 
 const logoChrome = '/img/logo-chrome.png';
 const logoFirefox = '/img/logo-firefox.png';
@@ -17,6 +18,7 @@ export function App() {
   const [arrastrando, setArrastrando] = useState(false);
   const [metodo, setMetodo] = useState<'todos' | 'PUE' | 'PPD'>('todos');
   const [rfcElegido, setRfcElegido] = useState('');
+  const [rolElegido, setRolElegido] = useState<Rol | ''>('');
 
   function agregarArchivos(fileList: FileList) {
     const files = Array.from(fileList).filter((f) => /\.xml$/i.test(f.name));
@@ -133,7 +135,7 @@ export function App() {
             </div>
             <span className="text-xs text-gray-500">
               Filtra Ingresos y Egresos en Comprobantes y Resumen. Los complementos de Pago siempre se muestran. No
-              afecta al cálculo del IVA acreditable.
+              afecta al cálculo del IVA efectivamente pagado o cobrado.
             </span>
           </div>
 
@@ -162,7 +164,13 @@ export function App() {
             <ResumenGrupo key={g.tipo} grupo={g} />
           ))}
 
-          <SeccionAcreditable cfdis={cfdis} rfcElegido={rfcElegido} setRfcElegido={setRfcElegido} />
+          <SeccionAcreditable
+            cfdis={cfdis}
+            rfcElegido={rfcElegido}
+            setRfcElegido={(rfc) => { setRfcElegido(rfc); setRolElegido(''); }}
+            rolElegido={rolElegido}
+            setRolElegido={setRolElegido}
+          />
 
           <PanelIA cfdis={cfdis} rfcElegido={rfcElegido} />
         </Fragment>

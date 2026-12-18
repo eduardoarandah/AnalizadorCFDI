@@ -1,16 +1,20 @@
 /**
- * Cálculo del IVA acreditable a partir de los CFDI recibidos (gastos).
+ * IVA efectivamente pagado o cobrado, desde el punto de vista de un RFC.
  *
- * El IVA solo se acredita cuando está efectivamente pagado (art. 5 LIVA):
- *   + IVA de facturas de Ingreso con MetodoPago PUE (pagadas en una exhibición)
- *   + IVA de los complementos de Pago (lo pagado de facturas PPD)
+ * Recibidas (tu RFC es el receptor): IVA acreditable (art. 5 LIVA).
+ * Emitidas (tu RFC es el emisor): IVA trasladado efectivamente cobrado (art. 1-B LIVA).
+ * En ambos casos:
+ *   + IVA de facturas de Ingreso con MetodoPago PUE (una exhibición)
+ *   + IVA de los complementos de Pago (lo liquidado de facturas PPD)
  *   − IVA de las notas de crédito (Egreso)
- * El IVA de las facturas PPD no se toma de la factura: se acredita con sus
- * complementos de pago, por eso aparece como "no efectivamente pagado".
+ * El IVA de las facturas PPD no se toma de la factura: cuenta con sus
+ * complementos de pago, por eso aparece como "pendiente".
  */
 import type { CFDI, Impuesto } from './types.ts';
 
 export type EstadoPago = 'pagado' | 'no-pagado';
+/** receptor: facturas recibidas (gastos); emisor: facturas emitidas (ventas) */
+export type Rol = 'receptor' | 'emisor';
 
 export interface RenglonIva {
   origen: string;
@@ -22,9 +26,9 @@ export interface RenglonIva {
   fecha: string;
   mes: string;
   serieFolio: string;
-  emisorRfc: string;
-  emisorNombre: string;
-  receptorRfc: string;
+  /** proveedor en recibidas, cliente en emitidas */
+  contraparteRfc: string;
+  contraparteNombre: string;
   moneda: string;
   tipoCambio: number;
   /** IVA en la moneda del documento (o del pago) */
@@ -46,7 +50,8 @@ export interface ResumenMes {
 }
 
 export interface ResultadoAcreditable {
-  rfcReceptor: string;
+  rfc: string;
+  rol: Rol;
   renglones: RenglonIva[];
   ivaPUE: number;
   ivaPagos: number;
@@ -72,21 +77,41 @@ function redondear(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
-/** RFC receptores de los comprobantes que intervienen en el cálculo, el más frecuente primero. */
-export function rfcsReceptores(cfdis: CFDI[]): { rfc: string; nombre: string; cantidad: number }[] {
-  const mapa: Record<string, { rfc: string; nombre: string; cantidad: number }> = {};
-  cfdis.forEach((c) => {
-    if (c.tipo !== 'I' && c.tipo !== 'E' && c.tipo !== 'P') return;
-    const rfc = c.receptor.Rfc || '(sin RFC)';
-    if (!mapa[rfc]) mapa[rfc] = { rfc, nombre: c.receptor.Nombre || '', cantidad: 0 };
-    mapa[rfc].cantidad += 1;
-  });
-  return Object.values(mapa).sort((a, b) => b.cantidad - a.cantidad);
+export interface RfcPropio {
+  rfc: string;
+  nombre: string;
+  recibidas: number;
+  emitidas: number;
 }
 
-/** Renglones de IVA de los CFDI recibidos por el RFC indicado. */
-export function calcularAcreditable(cfdis: CFDI[], rfcReceptor: string): ResultadoAcreditable {
-  const recibidos = cfdis.filter((c) => (c.receptor.Rfc || '(sin RFC)') === rfcReceptor);
+/**
+ * RFC que aparecen como emisor o receptor, el más frecuente primero.
+ * Tu propio RFC aparece en todos tus comprobantes, así que suele quedar primero.
+ */
+export function rfcsPropios(cfdis: CFDI[]): RfcPropio[] {
+  const mapa: Record<string, RfcPropio> = {};
+  const contar = (parte: Record<string, string>, campo: 'recibidas' | 'emitidas') => {
+    const rfc = parte.Rfc || '(sin RFC)';
+    if (!mapa[rfc]) mapa[rfc] = { rfc, nombre: parte.Nombre || '', recibidas: 0, emitidas: 0 };
+    mapa[rfc][campo] += 1;
+  };
+  cfdis.forEach((c) => {
+    if (c.tipo !== 'I' && c.tipo !== 'E' && c.tipo !== 'P') return;
+    contar(c.receptor, 'recibidas');
+    contar(c.emisor, 'emitidas');
+  });
+  return Object.values(mapa).sort((a, b) => b.recibidas + b.emitidas - (a.recibidas + a.emitidas));
+}
+
+/** Rol con más comprobantes para ese RFC (recibidas en caso de empate). */
+export function rolPorDefecto(r: RfcPropio): Rol {
+  return r.emitidas > r.recibidas ? 'emisor' : 'receptor';
+}
+
+/** Renglones de IVA de los CFDI recibidos o emitidos por el RFC indicado. */
+export function calcularAcreditable(cfdis: CFDI[], rfc: string, rol: Rol): ResultadoAcreditable {
+  const recibidos = cfdis.filter((c) => (c[rol].Rfc || '(sin RFC)') === rfc);
+  const contraparte = rol === 'receptor' ? 'emisor' : 'receptor';
 
   // pagos cargados por factura, para avisar en las PPD
   const pagosPorFactura: Record<string, number> = {};
@@ -105,9 +130,8 @@ export function calcularAcreditable(cfdis: CFDI[], rfcReceptor: string): Resulta
       tipo: c.tipo,
       metodoPago: c.metodoPago,
       serieFolio: [c.serie, c.folio].filter(Boolean).join('-'),
-      emisorRfc: c.emisor.Rfc || '',
-      emisorNombre: c.emisor.Nombre || '',
-      receptorRfc: c.receptor.Rfc || '',
+      contraparteRfc: c[contraparte].Rfc || '',
+      contraparteNombre: c[contraparte].Nombre || '',
       uuid: c.uuid,
       archivo: c.archivo
     };
@@ -132,7 +156,7 @@ export function calcularAcreditable(cfdis: CFDI[], rfcReceptor: string): Resulta
           ivaRetenidoMXN: redondear(sumaIva(p.retenciones) * tc),
           nota: sinDesglose
             ? 'Pagos 1.0 no desglosa el IVA: calcúlalo con la factura relacionada'
-            : 'IVA pagado en esta fecha de una factura PPD'
+            : 'IVA de una factura PPD liquidado en esta fecha'
         });
       });
       return;
@@ -161,7 +185,7 @@ export function calcularAcreditable(cfdis: CFDI[], rfcReceptor: string): Resulta
         signo: -1,
         ivaMXN: -redondear(iva * tc),
         ivaRetenidoMXN: -comun.ivaRetenidoMXN,
-        nota: 'Nota de crédito: disminuye el IVA acreditable'
+        nota: 'Nota de crédito: su IVA se resta'
       });
     } else if (c.metodoPago === 'PUE') {
       renglones.push({
@@ -170,7 +194,7 @@ export function calcularAcreditable(cfdis: CFDI[], rfcReceptor: string): Resulta
         estado: 'pagado',
         signo: 1,
         ivaMXN: redondear(iva * tc),
-        nota: 'Pagada en una sola exhibición'
+        nota: 'Pago en una sola exhibición'
       });
     } else {
       const n = pagosPorFactura[c.uuid.toUpperCase()] || 0;
@@ -182,8 +206,8 @@ export function calcularAcreditable(cfdis: CFDI[], rfcReceptor: string): Resulta
         ivaMXN: redondear(iva * tc),
         nota:
           (c.metodoPago === 'PPD'
-            ? 'Se acredita con sus complementos de pago, no con la factura'
-            : 'No trae MetodoPago: revisa si está pagada') +
+            ? 'Cuenta con sus complementos de pago, no con la factura'
+            : 'No trae MetodoPago: revisa si ya se liquidó') +
           (n ? ` (${n} pago${n === 1 ? '' : 's'} cargado${n === 1 ? '' : 's'})` : ' (sin pagos cargados)')
       });
     }
@@ -207,7 +231,8 @@ export function calcularAcreditable(cfdis: CFDI[], rfcReceptor: string): Resulta
   });
 
   return {
-    rfcReceptor,
+    rfc,
+    rol,
     renglones,
     ivaPUE,
     ivaPagos,
@@ -228,7 +253,7 @@ export function calcularAcreditable(cfdis: CFDI[], rfcReceptor: string): Resulta
 }
 
 /** Todos los datos en JSON compacto, para pegarlos en un chat de IA (Claude, ChatGPT). */
-export function datosParaIA(cfdis: CFDI[], res: ResultadoAcreditable | null): string {
+export function datosParaIA(cfdis: CFDI[], resultados: ResultadoAcreditable[]): string {
   const impuestosPorClave = (arr: Impuesto[]) => {
     const o: Record<string, number> = {};
     arr.forEach((i) => {
@@ -244,25 +269,27 @@ export function datosParaIA(cfdis: CFDI[], res: ResultadoAcreditable | null): st
       'tipo: I=Ingreso (factura), E=Egreso (nota de crédito), P=Pago (complemento de pago), N=Nómina, T=Traslado. ' +
       'metodoPago: PUE=pago en una exhibición, PPD=parcialidades o diferido. ' +
       'Impuestos por clave "impuesto@tasa": 001=ISR, 002=IVA, 003=IEPS. Importes en la moneda del comprobante salvo los campos que terminan en MXN. ' +
-      'ivaAcreditable: IVA efectivamente pagado = IVA de Ingreso PUE + IVA de complementos de Pago − IVA de Egresos; ' +
-      'el IVA de facturas PPD se acredita con sus pagos y aparece como no efectivamente pagado.',
-    ivaAcreditable: res
-      ? {
-          rfcReceptor: res.rfcReceptor,
+      'ivaEfectivo: por cada RFC y rol. rol=receptor (facturas recibidas, gastos): IVA acreditable; ' +
+      'rol=emisor (facturas emitidas, ventas): IVA trasladado efectivamente cobrado. ' +
+      'En ambos: IVA de Ingreso PUE + IVA de complementos de Pago − IVA de Egresos (notas de crédito); ' +
+      'el IVA de facturas PPD cuenta con sus pagos y aparece como pendiente.',
+    ivaEfectivo: resultados.map((res) => ({
+          rfc: res.rfc,
+          rol: res.rol,
           ivaIngresosPUE_MXN: res.ivaPUE,
           ivaComplementosPago_MXN: res.ivaPagos,
           ivaNotasCredito_MXN: res.ivaEgresos,
-          ivaAcreditable_MXN: res.acreditable,
+          ivaEfectivo_MXN: res.acreditable,
           ivaRetenido_MXN: res.ivaRetenido,
-          ivaFacturasPPD_noPagado_MXN: res.ivaPPDPendiente,
+          ivaFacturasPPD_pendiente_MXN: res.ivaPPDPendiente,
           porMes: res.porMes,
           renglones: res.renglones.map((r) => ({
             origen: r.origen,
             efectivamentePagado: r.estado === 'pagado',
             fecha: r.fecha,
             uuid: r.uuid,
-            emisorRfc: r.emisorRfc,
-            emisor: r.emisorNombre,
+            contraparteRfc: r.contraparteRfc,
+            contraparte: r.contraparteNombre,
             moneda: r.moneda,
             tipoCambio: r.tipoCambio,
             iva: r.iva,
@@ -270,8 +297,7 @@ export function datosParaIA(cfdis: CFDI[], res: ResultadoAcreditable | null): st
             ivaRetenidoMXN: r.ivaRetenidoMXN,
             nota: r.nota
           }))
-        }
-      : null,
+        })),
     comprobantes: cfdis.map((c) => ({
       uuid: c.uuid,
       tipo: c.tipo,

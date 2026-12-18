@@ -27,9 +27,10 @@ Arrastra los archivos XML del SAT a la pantalla y obtén un resumen del contenid
 **Filtro por método de pago**: PUE (una exhibición) o PPD (parcialidades o diferido) en Ingresos y Egresos.
 Cada sección (Ingreso, Pago, Egreso) trae una explicación de qué significa.
 
-**IVA acreditable**: IVA efectivamente pagado = IVA de Ingresos PUE + IVA de complementos de Pago − IVA de
+**IVA efectivamente pagado o cobrado**: eliges tu RFC y si analizas facturas recibidas (IVA acreditable) o
+emitidas (IVA trasladado cobrado). En ambos casos: IVA de Ingresos PUE + IVA de complementos de Pago − IVA de
 notas de crédito, por mes y con el detalle de cada comprobante. El IVA de las facturas PPD se muestra aparte
-(no efectivamente pagado).
+(no efectivamente pagado o cobrado).
 
 **Copiar datos para ChatGPT / Claude**: copia todos los comprobantes y el cálculo del IVA en JSON para seguir
 analizándolos en un chat de IA.
