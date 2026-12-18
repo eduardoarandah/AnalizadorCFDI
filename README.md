@@ -24,6 +24,16 @@ Arrastra los archivos XML del SAT a la pantalla y obtén un resumen del contenid
 - Totales por emisor y por receptor
 - Complementos de pago: montos por moneda y forma de pago, impuestos del pago y documentos relacionados
 
+**Filtro por método de pago**: PUE (una exhibición) o PPD (parcialidades o diferido) en Ingresos y Egresos.
+Cada sección (Ingreso, Pago, Egreso) trae una explicación de qué significa.
+
+**IVA acreditable**: IVA efectivamente pagado = IVA de Ingresos PUE + IVA de complementos de Pago − IVA de
+notas de crédito, por mes y con el detalle de cada comprobante. El IVA de las facturas PPD se muestra aparte
+(no efectivamente pagado).
+
+**Copiar datos para ChatGPT / Claude**: copia todos los comprobantes y el cálculo del IVA en JSON para seguir
+analizándolos en un chat de IA.
+
 **Lista de comprobantes**: un renglón por XML y, al hacer click en *ver detalle*, se muestra
 **toda** la información del XML (Comprobante, Emisor, Receptor, Conceptos, Impuestos y
 Complemento) en tablas generadas de forma recursiva. Los códigos del SAT se muestran con su
