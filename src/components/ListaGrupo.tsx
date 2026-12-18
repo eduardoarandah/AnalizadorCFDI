@@ -2,11 +2,13 @@ import { useRef, useState, Fragment } from 'react';
 import { moneda, cantidad } from '../lib/formato.ts';
 import { BotonCopiar } from './BotonCopiar.tsx';
 import { DetalleCFDI } from './DetalleCFDI.tsx';
+import { ExplicacionTipo } from './ExplicacionTipo.tsx';
 import type { CFDI, Columna, ValorCelda } from '../lib/types.ts';
 
 const COLUMNAS_FACTURA: Columna[] = [
   { clave: 'fecha', titulo: 'Fecha' },
   { clave: 'serieFolio', titulo: 'Serie-Folio' },
+  { clave: 'metodoPago', titulo: 'Método de pago' },
   { clave: 'emisorRfc', titulo: 'RFC emisor' },
   { clave: 'emisorNombre', titulo: 'Emisor' },
   { clave: 'receptorRfc', titulo: 'RFC receptor' },
@@ -66,6 +68,7 @@ function filaLista(cfdi: CFDI): Record<string, ValorCelda> {
     base.trasladados = trasP;
     base.retenidos = retP;
   } else {
+    base.metodoPago = cfdi.metodoPago;
     base.numConceptos = cfdi.conceptos.length;
     base.subTotal = cfdi.subTotal;
     base.descuento = cfdi.descuento;
@@ -104,6 +107,7 @@ export function ListaGrupo({ grupo: g }: { grupo: import('../lib/types.ts').Grup
       <div className="mb-2 text-sm font-bold text-gray-800">
         {g.nombreTipo} ({g.tipo}) — {g.cantidad} comprobante{g.cantidad === 1 ? '' : 's'}
       </div>
+      <ExplicacionTipo tipo={g.tipo} />
       <div className="overflow-x-auto">
         <table ref={ref} className="w-auto max-w-full border-collapse text-sm">
           <thead>

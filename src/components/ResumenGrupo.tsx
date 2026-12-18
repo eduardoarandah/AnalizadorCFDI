@@ -1,6 +1,7 @@
 import { Fragment } from 'react';
 import { Tabla } from './Tabla.tsx';
 import { TablasImpuestos } from './TablasImpuestos.tsx';
+import { ExplicacionTipo } from './ExplicacionTipo.tsx';
 import type { Columna, GrupoResumen, ValorCelda } from '../lib/types.ts';
 
 function suma<T extends object>(filas: T[], clave: keyof T): number {
@@ -96,6 +97,7 @@ export function ResumenGrupo({ grupo: g }: { grupo: GrupoResumen }) {
           ({g.tipo}) — {g.cantidad} comprobante{g.cantidad === 1 ? '' : 's'}
         </small>
       </h3>
+      <ExplicacionTipo tipo={g.tipo} />
 
       <TablaConceptos datos={g.conceptos} />
 

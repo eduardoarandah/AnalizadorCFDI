@@ -4,6 +4,8 @@ import { resumenGlobal } from './lib/resumen.ts';
 import { leerArchivo } from './lib/formato.ts';
 import { ResumenGrupo } from './components/ResumenGrupo.tsx';
 import { ListaGrupo } from './components/ListaGrupo.tsx';
+import { SeccionAcreditable } from './components/SeccionAcreditable.tsx';
+import { PanelIA } from './components/PanelIA.tsx';
 import type { CFDI, ErrorArchivo } from './lib/types.ts';
 
 const logoChrome = '/img/logo-chrome.png';
@@ -13,6 +15,8 @@ export function App() {
   const [cfdis, setCfdis] = useState<CFDI[]>([]);
   const [errores, setErrores] = useState<ErrorArchivo[]>([]);
   const [arrastrando, setArrastrando] = useState(false);
+  const [metodo, setMetodo] = useState<'todos' | 'PUE' | 'PPD'>('todos');
+  const [rfcElegido, setRfcElegido] = useState('');
 
   function agregarArchivos(fileList: FileList) {
     const files = Array.from(fileList).filter((f) => /\.xml$/i.test(f.name));
@@ -45,7 +49,14 @@ export function App() {
     };
   }, []);
 
-  const grupos = resumenGlobal(cfdis);
+  // el filtro de método de pago solo aplica a facturas y notas de crédito;
+  // los complementos de pago no llevan MetodoPago
+  const filtrados = metodo === 'todos'
+    ? cfdis
+    : cfdis.filter((c) => (c.tipo !== 'I' && c.tipo !== 'E') || c.metodoPago === metodo);
+  const grupos = resumenGlobal(filtrados);
+  const claseFiltro = (activo: boolean) =>
+    'border px-3 py-1.5 text-sm ' + (activo ? 'border-gray-800 bg-gray-800 text-white' : 'border-gray-400 text-gray-700 hover:bg-gray-100');
 
   return (
     <div className="mx-auto px-8">
@@ -106,6 +117,26 @@ export function App() {
             </button>
           </div>
 
+          <div className="mb-6 flex flex-wrap items-center gap-3 rounded border border-gray-200 bg-gray-50 px-4 py-3">
+            <span className="text-sm font-bold">Método de pago:</span>
+            <div className="inline-flex">
+              {(['todos', 'PUE', 'PPD'] as const).map((m, i, arr) => (
+                <button
+                  key={m}
+                  type="button"
+                  className={claseFiltro(metodo === m) + (i === 0 ? ' rounded-l' : '') + (i === arr.length - 1 ? ' rounded-r' : '')}
+                  onClick={() => setMetodo(m)}
+                >
+                  {m === 'todos' ? 'Todos' : m === 'PUE' ? 'PUE — una exhibición' : 'PPD — parcialidades o diferido'}
+                </button>
+              ))}
+            </div>
+            <span className="text-xs text-gray-500">
+              Filtra Ingresos y Egresos en Comprobantes y Resumen. Los complementos de Pago siempre se muestran. No
+              afecta al cálculo del IVA acreditable.
+            </span>
+          </div>
+
           <h2 className="mb-6 mt-12 border-b-[3px] border-gray-800 pb-2 text-2xl">Comprobantes</h2>
           {grupos.map((g) => (
             <ListaGrupo key={g.tipo} grupo={g} />
@@ -115,6 +146,10 @@ export function App() {
           {grupos.map((g) => (
             <ResumenGrupo key={g.tipo} grupo={g} />
           ))}
+
+          <SeccionAcreditable cfdis={cfdis} rfcElegido={rfcElegido} setRfcElegido={setRfcElegido} />
+
+          <PanelIA cfdis={cfdis} rfcElegido={rfcElegido} />
         </Fragment>
       ) : null}
 
