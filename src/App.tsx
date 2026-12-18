@@ -143,6 +143,21 @@ export function App() {
           ))}
 
           <h2 className="mb-6 mt-12 border-b-[3px] border-gray-800 pb-2 text-2xl">Resumen</h2>
+          {metodo !== 'todos' ? (
+            <div className="mb-6 flex flex-wrap items-center gap-3 rounded border border-l-4 border-amber-500 bg-amber-50 px-4 py-2 text-sm text-amber-900">
+              <span>
+                ⚠️ Filtro activo: solo se muestran Ingresos y Egresos <strong>{metodo}</strong> (el filtro está más
+                arriba, en "Método de pago").
+              </span>
+              <button
+                type="button"
+                className="cursor-pointer rounded border border-amber-600 bg-white px-2 py-0.5 text-amber-900 hover:bg-amber-100"
+                onClick={() => setMetodo('todos')}
+              >
+                Quitar filtro
+              </button>
+            </div>
+          ) : null}
           {grupos.map((g) => (
             <ResumenGrupo key={g.tipo} grupo={g} />
           ))}
