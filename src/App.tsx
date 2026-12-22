@@ -51,11 +51,26 @@ export function App() {
     };
   }, []);
 
+  // el mismo comprobante puede venir en dos archivos (p. ej. UUID.xml y
+  // "UUID (1).xml" al descargarlo dos veces): se cuenta una sola vez
+  const porUuid: Record<string, string> = {};
+  const repetidos: ErrorArchivo[] = [];
+  const unicos = cfdis.filter((c) => {
+    if (!c.uuid) return true;
+    if (porUuid[c.uuid]) {
+      repetidos.push({ archivo: c.archivo, mensaje: 'mismo UUID que ' + porUuid[c.uuid] + ', no se suma dos veces' });
+      return false;
+    }
+    porUuid[c.uuid] = c.archivo;
+    return true;
+  });
+  const avisos = errores.concat(repetidos);
+
   // el filtro de método de pago solo aplica a facturas y notas de crédito;
   // los complementos de pago no llevan MetodoPago
   const filtrados = metodo === 'todos'
-    ? cfdis
-    : cfdis.filter((c) => (c.tipo !== 'I' && c.tipo !== 'E') || c.metodoPago === metodo);
+    ? unicos
+    : unicos.filter((c) => (c.tipo !== 'I' && c.tipo !== 'E') || c.metodoPago === metodo);
   const grupos = resumenGlobal(filtrados);
   const claseFiltro = (activo: boolean) =>
     'border px-3 py-1.5 text-sm ' + (activo ? 'cursor-pointer border-blue-700 bg-blue-700 text-white hover:bg-blue-800' : 'cursor-pointer border-gray-400 bg-white text-gray-900 hover:border-blue-500 hover:bg-blue-100 hover:text-blue-900');
@@ -93,11 +108,11 @@ export function App() {
         />
       </div>
 
-      {errores.length ? (
+      {avisos.length ? (
         <div className="mb-6 rounded border border-yellow-400 bg-yellow-50 p-4 text-yellow-800">
           <strong>Archivos con problemas:</strong>
           <ul className="mb-0 list-disc pl-6">
-            {errores.map((er, i) => (
+            {avisos.map((er, i) => (
               <li key={i}>{er.archivo}: {er.mensaje}</li>
             ))}
           </ul>
@@ -108,7 +123,7 @@ export function App() {
         <Fragment>
           <div className="mb-6 flex items-center gap-6">
             <span className="text-sm text-gray-600">
-              {cfdis.length} comprobante{cfdis.length === 1 ? '' : 's'} cargado{cfdis.length === 1 ? '' : 's'}
+              {unicos.length} comprobante{unicos.length === 1 ? '' : 's'} cargado{unicos.length === 1 ? '' : 's'}
             </span>
             <button
               type="button"
@@ -165,14 +180,14 @@ export function App() {
           ))}
 
           <SeccionAcreditable
-            cfdis={cfdis}
+            cfdis={unicos}
             rfcElegido={rfcElegido}
             setRfcElegido={(rfc) => { setRfcElegido(rfc); setRolElegido(''); }}
             rolElegido={rolElegido}
             setRolElegido={setRolElegido}
           />
 
-          <PanelIA cfdis={cfdis} rfcElegido={rfcElegido} />
+          <PanelIA cfdis={unicos} rfcElegido={rfcElegido} />
         </Fragment>
       ) : null}
 
